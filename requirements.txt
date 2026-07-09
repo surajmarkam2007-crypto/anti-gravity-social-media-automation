@@ -1,0 +1,50 @@
+# ==============================================================================
+# Runtime Dependencies
+# ==============================================================================
+
+# HTTP client for fetching articles and hitting external news endpoints
+requests>=2.31.0
+
+# HTML parsing for web scraping and extracting clean article text
+beautifulsoup4>=4.12.0
+
+# RSS/Atom feed parsing for tracking official tech blogs and news feeds
+feedparser>=6.0.10
+
+# Data validation and serialization for agent handoffs and structured data
+pydantic>=2.7.0
+
+# Settings management using Pydantic
+pydantic-settings>=2.3.0
+
+# Environment variables management (API Keys, local secrets)
+python-dotenv>=1.0.1
+
+# YAML configuration loading (e.g. config.yaml as per Constitution)
+pyyaml>=6.0.1
+
+# Google AI official SDK (Sole AI SDK for Milestone 2.1)
+google-genai>=0.1.0
+
+# ==============================================================================
+# Development Dependencies
+# ==============================================================================
+
+# Code formatter
+black>=24.4.0
+
+# Import sorting
+isort>=5.13.0
+
+# Linting tool
+ruff>=0.4.0
+
+# Static type checking
+mypy>=1.10.0
+
+# ==============================================================================
+# Testing Dependencies
+# ==============================================================================
+
+# Testing framework
+pytest>=8.2.0
