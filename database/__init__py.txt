@@ -1,0 +1,12 @@
+"""
+Database package for the Social Media Scheduler.
+
+This package contains the SQLite database layer including:
+
+- Database connection
+- ORM models
+- SQL schema
+- Future migrations
+
+All database-related modules should be imported through this package.
+"""

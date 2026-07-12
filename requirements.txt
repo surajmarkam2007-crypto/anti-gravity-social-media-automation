@@ -25,7 +25,7 @@ pyyaml>=6.0.1
 
 # Google AI official SDK (Sole AI SDK for Milestone 2.1)
 google-genai>=0.1.0
-
+SQLAlchemy>=2.0.30
 # ==============================================================================
 # Development Dependencies
 # ==============================================================================

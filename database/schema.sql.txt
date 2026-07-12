@@ -1,0 +1,501 @@
+-- =============================================================================
+-- Social Media Scheduler
+-- Database Schema
+-- Version : 1.0.0
+-- Database: SQLite
+-- Author  : Anti Gravity Architecture
+--
+-- Description:
+-- Production-ready relational schema for the AI Social Media Automation
+-- Pipeline.
+--
+-- This database stores:
+-- • News Sources
+-- • News Stories
+-- • Generated Content
+-- • Publishing Queue
+-- • Analytics
+-- • Learning Archive
+--
+-- NOTE:
+-- This file is executed only when creating a fresh database.
+-- =============================================================================
+
+
+-- =============================================================================
+-- SQLite Configuration
+-- =============================================================================
+
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+
+
+-- =============================================================================
+-- TABLE : news_sources
+-- Stores all trusted news providers.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS news_sources (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    source_name TEXT NOT NULL UNIQUE,
+
+    source_url TEXT NOT NULL UNIQUE,
+
+    source_type TEXT NOT NULL,
+
+    category TEXT,
+
+    language TEXT DEFAULT 'en',
+
+    country TEXT,
+
+    reliability_score INTEGER
+        DEFAULT 100
+        CHECK(reliability_score BETWEEN 0 AND 100),
+
+    is_active INTEGER
+        DEFAULT 1
+        CHECK(is_active IN (0,1)),
+
+    created_at DATETIME
+        DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at DATETIME
+        DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =============================================================================
+-- INDEXES
+-- =============================================================================
+
+CREATE INDEX IF NOT EXISTS idx_news_sources_name
+ON news_sources(source_name);
+
+CREATE INDEX IF NOT EXISTS idx_news_sources_active
+ON news_sources(is_active);
+
+CREATE INDEX IF NOT EXISTS idx_news_sources_category
+ON news_sources(category);
+-- =============================================================================
+-- TABLE : news_stories
+-- Stores all AI verified news stories.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS news_stories (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    source_id INTEGER NOT NULL,
+
+    title TEXT NOT NULL,
+
+    summary TEXT NOT NULL,
+
+    original_url TEXT NOT NULL UNIQUE,
+
+    category TEXT NOT NULL,
+
+    language TEXT DEFAULT 'en',
+
+    author TEXT,
+
+    published_at DATETIME,
+
+    discovered_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    ai_score INTEGER
+        DEFAULT 0
+        CHECK(ai_score BETWEEN 0 AND 100),
+
+    confidence_score INTEGER
+        DEFAULT 0
+        CHECK(confidence_score BETWEEN 0 AND 100),
+
+    status TEXT
+        DEFAULT 'approved'
+        CHECK(status IN (
+            'pending',
+            'approved',
+            'rejected',
+            'published',
+            'archived'
+        )),
+
+    article_hash TEXT NOT NULL UNIQUE,
+
+    keywords TEXT,
+
+    metadata_json TEXT,
+
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY(source_id)
+        REFERENCES news_sources(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+-- =============================================================================
+-- INDEXES
+-- =============================================================================
+
+CREATE INDEX IF NOT EXISTS idx_news_stories_source
+ON news_stories(source_id);
+
+CREATE INDEX IF NOT EXISTS idx_news_stories_category
+ON news_stories(category);
+
+CREATE INDEX IF NOT EXISTS idx_news_stories_status
+ON news_stories(status);
+
+CREATE INDEX IF NOT EXISTS idx_news_stories_score
+ON news_stories(ai_score);
+
+CREATE INDEX IF NOT EXISTS idx_news_stories_published
+ON news_stories(published_at);
+
+CREATE INDEX IF NOT EXISTS idx_news_stories_hash
+ON news_stories(article_hash);
+-- =============================================================================
+-- TABLE : article_hashes
+-- Prevents duplicate article processing.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS article_hashes (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    article_hash TEXT NOT NULL UNIQUE,
+
+    story_id INTEGER,
+
+    first_seen_at DATETIME
+        DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY(story_id)
+        REFERENCES news_stories(id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_article_hash
+ON article_hashes(article_hash);
+
+
+-- =============================================================================
+-- TABLE : research_logs
+-- Stores every execution of the AI News Research Agent.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS research_logs (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    session_id TEXT NOT NULL UNIQUE,
+
+    started_at DATETIME
+        DEFAULT CURRENT_TIMESTAMP,
+
+    completed_at DATETIME,
+
+    execution_status TEXT
+        DEFAULT 'running'
+        CHECK(
+            execution_status IN (
+                'running',
+                'completed',
+                'failed',
+                'cancelled'
+            )
+        ),
+
+    total_sources_checked INTEGER
+        DEFAULT 0,
+
+    total_articles_found INTEGER
+        DEFAULT 0,
+
+    approved_articles INTEGER
+        DEFAULT 0,
+
+    rejected_articles INTEGER
+        DEFAULT 0,
+
+    duplicate_articles INTEGER
+        DEFAULT 0,
+
+    execution_time_seconds REAL,
+
+    error_message TEXT,
+
+    created_at DATETIME
+        DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_research_logs_session
+ON research_logs(session_id);
+
+CREATE INDEX IF NOT EXISTS idx_research_logs_status
+ON research_logs(execution_status);
+
+CREATE INDEX IF NOT EXISTS idx_research_logs_started
+ON research_logs(started_at);
+-- =============================================================================
+-- TABLE : content_posts
+-- Stores AI-generated content created from approved news stories.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS content_posts (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    story_id INTEGER NOT NULL,
+
+    platform TEXT NOT NULL,
+
+    title TEXT NOT NULL,
+
+    caption TEXT NOT NULL,
+
+    hashtags TEXT,
+
+    call_to_action TEXT,
+
+    image_prompt TEXT,
+
+    review_status TEXT
+        DEFAULT 'pending'
+        CHECK(review_status IN (
+            'pending',
+            'approved',
+            'rejected'
+        )),
+
+    version INTEGER DEFAULT 1,
+
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY(story_id)
+        REFERENCES news_stories(id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_content_story
+ON content_posts(story_id);
+
+CREATE INDEX IF NOT EXISTS idx_content_platform
+ON content_posts(platform);
+
+CREATE INDEX IF NOT EXISTS idx_content_review
+ON content_posts(review_status);
+
+
+
+-- =============================================================================
+-- TABLE : publish_queue
+-- Queue of posts waiting for publication.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS publish_queue (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    content_id INTEGER NOT NULL,
+
+    platform TEXT NOT NULL,
+
+    scheduled_time DATETIME NOT NULL,
+
+    priority INTEGER
+        DEFAULT 5
+        CHECK(priority BETWEEN 1 AND 10),
+
+    queue_status TEXT
+        DEFAULT 'queued'
+        CHECK(queue_status IN (
+            'queued',
+            'processing',
+            'published',
+            'failed',
+            'cancelled'
+        )),
+
+    retry_count INTEGER DEFAULT 0,
+
+    worker_id TEXT,
+
+    last_error TEXT,
+
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY(content_id)
+        REFERENCES content_posts(id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_queue_status
+ON publish_queue(queue_status);
+
+CREATE INDEX IF NOT EXISTS idx_queue_schedule
+ON publish_queue(scheduled_time);
+
+CREATE INDEX IF NOT EXISTS idx_queue_platform
+ON publish_queue(platform);
+
+CREATE INDEX IF NOT EXISTS idx_queue_priority
+ON publish_queue(priority);
+-- =============================================================================
+-- TABLE : published_posts
+-- Stores successfully published social media posts.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS published_posts (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    queue_id INTEGER NOT NULL,
+
+    content_id INTEGER NOT NULL,
+
+    platform TEXT NOT NULL,
+
+    platform_post_id TEXT,
+
+    published_url TEXT,
+
+    published_at DATETIME NOT NULL,
+
+    publish_status TEXT
+        DEFAULT 'success'
+        CHECK(publish_status IN (
+            'success',
+            'failed',
+            'deleted'
+        )),
+
+    response_json TEXT,
+
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY(queue_id)
+        REFERENCES publish_queue(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+
+    FOREIGN KEY(content_id)
+        REFERENCES content_posts(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS idx_published_platform
+ON published_posts(platform);
+
+CREATE INDEX IF NOT EXISTS idx_published_date
+ON published_posts(published_at);
+
+
+
+-- =============================================================================
+-- TABLE : analytics
+-- Stores engagement metrics fetched from official platform APIs.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS analytics (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    published_post_id INTEGER NOT NULL,
+
+    impressions INTEGER DEFAULT 0,
+
+    reach INTEGER DEFAULT 0,
+
+    likes INTEGER DEFAULT 0,
+
+    comments INTEGER DEFAULT 0,
+
+    shares INTEGER DEFAULT 0,
+
+    saves INTEGER DEFAULT 0,
+
+    clicks INTEGER DEFAULT 0,
+
+    engagement_rate REAL DEFAULT 0,
+
+    collected_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY(published_post_id)
+        REFERENCES published_posts(id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_analytics_post
+ON analytics(published_post_id);
+
+
+
+-- =============================================================================
+-- TABLE : learning_archive
+-- Stores optimization feedback for future AI improvements.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS learning_archive (
+
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    story_id INTEGER,
+
+    content_id INTEGER,
+
+    published_post_id INTEGER,
+
+    learning_type TEXT NOT NULL,
+
+    feedback TEXT,
+
+    ai_recommendation TEXT,
+
+    optimization_score INTEGER
+        CHECK(optimization_score BETWEEN 0 AND 100),
+
+    archived_at DATETIME
+        DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY(story_id)
+        REFERENCES news_stories(id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+
+    FOREIGN KEY(content_id)
+        REFERENCES content_posts(id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+
+    FOREIGN KEY(published_post_id)
+        REFERENCES published_posts(id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_story
+ON learning_archive(story_id);
+
+CREATE INDEX IF NOT EXISTS idx_learning_content
+ON learning_archive(content_id);
+
+CREATE INDEX IF NOT EXISTS idx_learning_type
+ON learning_archive(learning_type);
